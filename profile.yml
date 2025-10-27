@@ -1,0 +1,66 @@
+name: Update Profile README
+
+on:
+  schedule:
+    # Runs every day at 00:00 UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+
+    - name: Get current date
+      run: echo "DATE=$(date +'%B %d, %Y')" >> $GITHUB_ENV
+
+    - name: Update README with latest stats
+      run: |
+        # Update last updated timestamp
+        sed -i "s/Last updated: .*/Last updated: ${{ env.DATE }}/" README.md
+
+        # Add commit count
+        COMMIT_COUNT=$(curl -s https://api.github.com/users/Yudawitan | jq .public_repos)
+        sed -i "s/Public repositories: .*/Public repositories: $COMMIT_COUNT/" README.md
+
+    - name: Commit and push if changed
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add README.md
+        git diff --staged --quiet || git commit -m "Auto-update profile README - $(date +'%Y-%m-%d')"
+        git push
+
+  generate-snake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Generate snake animation
+        uses: Platane/snk@v2
+        with:
+          github_user_name: Yudawitan
+          outputs: |
+            dist/github-contribution-grid-snake.svg
+            dist/github-contribution-grid-snake-dark.svg?palette=github-dark
+
+      - name: Push snake animation
+        uses: crazy-max/ghaction-github-pages@v2.1.3
+        with:
+          target_branch: output
+          build_dir: dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
